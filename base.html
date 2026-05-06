@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}NetGuard Pro{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg width="26" height="26" viewBox="0 0 28 28" fill="none">
+        <path d="M14 2L4 7V14C4 19.5 8.5 24.6 14 26C19.5 24.6 24 19.5 24 14V7L14 2Z" fill="url(#lg1)"/>
+        <path d="M10 14L13 17L18 11" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs><linearGradient id="lg1" x1="4" y1="2" x2="24" y2="26"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#4338ca"/></linearGradient></defs>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-name">NetGuard <span class="logo-pro">PRO</span></div>
+      <div class="logo-sub">Network Security Platform</div>
+    </div>
+  </div>
+
+  <div class="nav-group-label">Navigation</div>
+  <nav class="sidebar-nav">
+    <a href="{{ url_for('dashboard') }}" class="nav-link {% if active=='dashboard' %}active{% endif %}">
+      <svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+      Dashboard
+    </a>
+    <a href="{{ url_for('rules') }}" class="nav-link {% if active=='rules' %}active{% endif %}">
+      <svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+      Firewall &amp; Rules
+    </a>
+    <a href="{{ url_for('capture') }}" class="nav-link {% if active=='capture' %}active{% endif %}">
+      <svg class="ni" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 010 8.49m-8.48-.01a6 6 0 010-8.49m11.31-2.82a10 10 0 010 14.14m-14.14 0a10 10 0 010-14.14"/></svg>
+      Packet Capture
+      <span class="nav-alert-dot" id="nav-alert-dot" style="display:none"></span>
+    </a>
+  </nav>
+
+  <div class="sidebar-spacer"></div>
+
+  <div class="sidebar-stats-box">
+    <div class="ssb-title">Live Stats</div>
+    <div class="ssb-row"><span>Packets</span><span class="mono" id="sb-pkts">0</span></div>
+    <div class="ssb-row"><span>Alerts</span><span class="mono danger-text" id="sb-alerts">0</span></div>
+    <div class="ssb-row"><span>Status</span><span id="sb-status-text">Idle</span></div>
+  </div>
+
+  <div class="sidebar-user">
+    <div class="su-avatar">{{ session.username[0]|upper if session.username else 'A' }}</div>
+    <div class="su-info">
+      <div class="su-name">{{ session.username }}</div>
+      <div class="su-role">Administrator</div>
+    </div>
+    <a href="{{ url_for('logout') }}" class="su-logout" title="Logout">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+    </a>
+  </div>
+</aside>
+
+<div class="layout-body">
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="menu-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="breadcrumb">
+        <a href="{{ url_for('dashboard') }}" class="bc-home">NetGuard</a>
+        <span class="bc-sep">/</span>
+        <span class="bc-page">{% block page_name %}Dashboard{% endblock %}</span>
+      </nav>
+    </div>
+    <div class="topbar-right">
+      <div class="capture-pill" id="capture-pill">
+        <span class="cp-dot" id="cp-dot"></span>
+        <span id="cp-text">Idle</span>
+      </div>
+      <div class="tb-divider"></div>
+      <div class="tb-clock">
+        <div class="tb-time" id="tb-time">--:--:--</div>
+        <div class="tb-date" id="tb-date">Loading...</div>
+      </div>
+    </div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+    <div class="flash-stack">
+      {% for cat, msg in messages %}
+      <div class="flash flash-{{ cat }}">
+        <span class="flash-ic">{% if cat=='success' %}✓{% elif cat=='danger' %}⊘{% else %}⚠{% endif %}</span>
+        {{ msg }}
+        <button onclick="this.parentElement.remove()" class="flash-x">×</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  {% endwith %}
+
+  <main class="main-content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<div class="sidebar-mask" onclick="document.getElementById('sidebar').classList.remove('open')"></div>
+
+<script>
+// Clock
+const DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function tick(){
+  const n=new Date();
+  const h=String(n.getHours()).padStart(2,'0');
+  const m=String(n.getMinutes()).padStart(2,'0');
+  const s=String(n.getSeconds()).padStart(2,'0');
+  document.getElementById('tb-time').textContent=`${h}:${m}:${s}`;
+  document.getElementById('tb-date').textContent=`${DAYS[n.getDay()]}, ${MONTHS[n.getMonth()]} ${n.getDate()}`;
+}
+setInterval(tick,1000); tick();
+
+// Sidebar live stats
+function pollStats(){
+  fetch('/api/stats').then(r=>r.json()).then(d=>{
+    document.getElementById('sb-pkts').textContent   = d.total_packets.toLocaleString();
+    document.getElementById('sb-alerts').textContent = d.total_alerts;
+    const stEl = document.getElementById('sb-status-text');
+    const dot  = document.getElementById('cp-dot');
+    const txt  = document.getElementById('cp-text');
+    if(d.is_capturing){
+      stEl.textContent='● Capturing'; stEl.className='capturing-text';
+      dot.className='cp-dot cp-live'; txt.textContent='Live Capture';
+      const ad=document.getElementById('nav-alert-dot');
+      if(d.total_alerts>0) ad.style.display='block';
+    } else {
+      stEl.textContent='Idle'; stEl.className='';
+      dot.className='cp-dot'; txt.textContent='Idle';
+    }
+  }).catch(()=>{});
+}
+setInterval(pollStats,3000); pollStats();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Sign In — NetGuard Pro</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}"/>
+</head>
+<body class="auth-page">
+
+<div class="auth-split">
+
+  <!-- LEFT PANEL -->
+  <div class="auth-left">
+    <div class="auth-left-inner">
+      <div class="al-logo">
+        <svg width="40" height="40" viewBox="0 0 28 28" fill="none">
+          <path d="M14 2L4 7V14C4 19.5 8.5 24.6 14 26C19.5 24.6 24 19.5 24 14V7L14 2Z" fill="url(#alg)"/>
+          <path d="M10 14L13 17L18 11" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs><linearGradient id="alg" x1="4" y1="2" x2="24" y2="26"><stop stop-color="#818cf8"/><stop offset="1" stop-color="#4f46e5"/></linearGradient></defs>
+        </svg>
+      </div>
+      <h1 class="al-title">NetGuard <span>Pro</span></h1>
+      <p class="al-desc">Enterprise-grade network security monitoring, deep packet inspection, and real-time threat detection for your infrastructure.</p>
+
+      <div class="al-features">
+        <div class="alf-item">
+          <span class="alf-icon">🛡️</span>
+          <div><strong>Deep Packet Inspection</strong><br/><small>Analyse every packet for threats</small></div>
+        </div>
+        <div class="alf-item">
+          <span class="alf-icon">🔒</span>
+          <div><strong>Firewall Control</strong><br/><small>Block IPs and domains instantly</small></div>
+        </div>
+        <div class="alf-item">
+          <span class="alf-icon">📈</span>
+          <div><strong>Live Analytics</strong><br/><small>Real-time graphs and dashboards</small></div>
+        </div>
+      </div>
+    </div>
+    <div class="al-bg-shapes">
+      <div class="shape s1"></div>
+      <div class="shape s2"></div>
+      <div class="shape s3"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL — FORM -->
+  <div class="auth-right">
+    <div class="auth-form-wrap">
+
+      <div class="af-header">
+        <h2 class="af-title">Welcome back</h2>
+        <p class="af-sub">Sign in to your admin account</p>
+      </div>
+
+      {% if error %}
+      <div class="af-error">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        {{ error }}
+      </div>
+      {% endif %}
+
+      <form method="POST" action="{{ url_for('login') }}" class="af-form">
+        <div class="af-field">
+          <label class="af-label">Username</label>
+          <div class="af-input-wrap">
+            <svg class="af-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <input type="text" name="username" class="af-input" placeholder="admin" autocomplete="username" required/>
+          </div>
+        </div>
+        <div class="af-field">
+          <label class="af-label">Password</label>
+          <div class="af-input-wrap">
+            <svg class="af-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
+            <input type="password" name="password" id="pwd" class="af-input" placeholder="••••••••" autocomplete="current-password" required/>
+            <button type="button" class="pwd-toggle" onclick="togglePwd()">
+              <svg id="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="submit" class="af-submit">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
+          Sign In to Dashboard
+        </button>
+      </form>
+
+      <div class="af-hint">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        Default credentials: <code>admin</code> / <code>admin123</code>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script>
+function togglePwd(){
+  const f=document.getElementById('pwd');
+  f.type = f.type==='password' ? 'text' : 'password';
+}
+</script>
+</body>
+</html>

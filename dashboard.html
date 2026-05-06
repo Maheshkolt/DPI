@@ -1,0 +1,218 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — NetGuard Pro{% endblock %}
+{% block page_name %}Dashboard{% endblock %}
+
+{% block content %}
+
+<!-- ── STAT CARDS ──────────────────────────── -->
+<div class="stat-grid">
+  <div class="stat-card">
+    <div class="sc-icon sc-blue">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/></svg>
+    </div>
+    <div class="sc-body">
+      <div class="sc-val" id="sc-pkts">{{ stats.total_packets }}</div>
+      <div class="sc-label">Total Packets</div>
+      <div class="sc-trend">Captured this session</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="sc-icon sc-green">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+    </div>
+    <div class="sc-body">
+      <div class="sc-val" id="sc-bytes">{{ (stats.total_bytes/1024)|round(1) }} KB</div>
+      <div class="sc-label">Data Volume</div>
+      <div class="sc-trend">Total bytes inspected</div>
+    </div>
+  </div>
+  <div class="stat-card stat-alert">
+    <div class="sc-icon sc-red">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+    </div>
+    <div class="sc-body">
+      <div class="sc-val danger-text" id="sc-alerts">{{ stats.total_alerts }}</div>
+      <div class="sc-label">Security Alerts</div>
+      <div class="sc-trend">Threats detected</div>
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="sc-icon sc-purple">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="6" y1="3" x2="6" y2="15"/><circle cx="18" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M18 9a9 9 0 01-9 9"/></svg>
+    </div>
+    <div class="sc-body">
+      <div class="sc-val" id="sc-flows">{{ stats.flow_count }}</div>
+      <div class="sc-label">Active Flows</div>
+      <div class="sc-trend">Unique IP pairs tracked</div>
+    </div>
+  </div>
+</div>
+
+<!-- ── CHART ROW ───────────────────────────── -->
+<div class="chart-row">
+  <div class="chart-card chart-wide">
+    <div class="card-hdr">
+      <div class="card-hdr-left">
+        <span class="card-title">Packets Per Second</span>
+        <span class="live-chip">LIVE</span>
+      </div>
+      <div class="card-hdr-right" id="pps-counter">— pkt/s</div>
+    </div>
+    <canvas id="timelineChart"></canvas>
+  </div>
+  <div class="chart-card chart-narrow">
+    <div class="card-hdr">
+      <span class="card-title">Protocol Distribution</span>
+    </div>
+    <div class="donut-wrap">
+      <canvas id="donutChart"></canvas>
+      <div class="donut-center" id="donut-total">0<br/><small>packets</small></div>
+    </div>
+    <div id="proto-legend" class="proto-legend"></div>
+  </div>
+</div>
+
+<!-- ── TABLES ROW ──────────────────────────── -->
+<div class="tables-row">
+  <div class="table-card">
+    <div class="card-hdr">
+      <span class="card-title">Recent Alerts</span>
+      <a href="{{ url_for('capture') }}" class="card-link">See all →</a>
+    </div>
+    <table class="dt">
+      <thead><tr><th>Time</th><th>Source IP</th><th>Keyword</th><th>Severity</th></tr></thead>
+      <tbody id="dash-alerts">
+        {% for a in alerts %}
+        <tr>
+          <td class="mono sm">{{ a.timestamp[-8:] }}</td>
+          <td class="mono">{{ a.src_ip }}</td>
+          <td><span class="chip chip-red">{{ a.keyword }}</span></td>
+          <td><span class="sev sev-{{ a.severity|lower }}">{{ a.severity }}</span></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="dt-empty">No alerts yet</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="table-card">
+    <div class="card-hdr">
+      <span class="card-title">Top Network Flows</span>
+      <a href="{{ url_for('capture') }}" class="card-link">See all →</a>
+    </div>
+    <table class="dt">
+      <thead><tr><th>Flow</th><th>Protocol</th><th>Packets</th><th>Bytes</th></tr></thead>
+      <tbody id="dash-flows">
+        {% for f in flows %}
+        <tr>
+          <td class="mono sm">{{ f.flow }}</td>
+          <td><span class="chip chip-blue">{{ f.protocol }}</span></td>
+          <td>{{ f.packet_count }}</td>
+          <td>{{ f.bytes }} B</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="dt-empty">Start capture to see flows</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+const PROTO_COLORS = ['#6366f1','#22c55e','#f59e0b','#ef4444','#a855f7','#06b6d4','#ec4899'];
+
+// Timeline chart
+const tlCtx = document.getElementById('timelineChart').getContext('2d');
+const tlChart = new Chart(tlCtx, {
+  type:'line',
+  data:{
+    labels:[],
+    datasets:[
+      { label:'Packets/s', data:[], borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,0.08)', borderWidth:2.5, pointRadius:0, tension:0.4, fill:true },
+      { label:'Alerts',    data:[], borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.06)',   borderWidth:2,   pointRadius:0, tension:0.4, fill:true, yAxisID:'y2' }
+    ]
+  },
+  options:{
+    responsive:true, maintainAspectRatio:false, animation:{duration:0},
+    interaction:{mode:'index',intersect:false},
+    plugins:{legend:{labels:{color:'#94a3b8',boxWidth:12,font:{size:11}}}},
+    scales:{
+      x:{ticks:{color:'#475569',maxTicksLimit:10,font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'}},
+      y:{ticks:{color:'#94a3b8',font:{size:10}},grid:{color:'rgba(255,255,255,0.04)'},title:{display:true,text:'Packets',color:'#475569',font:{size:10}}},
+      y2:{position:'right',ticks:{color:'#f87171',font:{size:10}},grid:{display:false},title:{display:true,text:'Alerts',color:'#f87171',font:{size:10}}}
+    }
+  }
+});
+document.getElementById('timelineChart').style.height = '160px';
+
+// Donut chart
+const doCtx = document.getElementById('donutChart').getContext('2d');
+const doChart = new Chart(doCtx, {
+  type:'doughnut',
+  data:{ labels:[], datasets:[{data:[],backgroundColor:PROTO_COLORS,borderWidth:0,hoverOffset:6}] },
+  options:{
+    responsive:true, maintainAspectRatio:false, animation:{duration:300},
+    cutout:'72%',
+    plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${c.label}: ${c.parsed.toLocaleString()}`}}}
+  }
+});
+
+let prevPkts = 0;
+
+function refreshDashboard(){
+  fetch('/api/stats').then(r=>r.json()).then(d=>{
+    const pps = Math.max(0, d.total_packets - prevPkts); prevPkts = d.total_packets;
+    document.getElementById('sc-pkts').textContent   = d.total_packets.toLocaleString();
+    document.getElementById('sc-bytes').textContent  = d.total_bytes>=1048576 ? (d.total_bytes/1048576).toFixed(2)+' MB' : (d.total_bytes/1024).toFixed(1)+' KB';
+    document.getElementById('sc-alerts').textContent = d.total_alerts;
+    document.getElementById('sc-flows').textContent  = d.flow_count;
+    document.getElementById('pps-counter').textContent = pps + ' pkt/s';
+
+    const entries = Object.entries(d.protocol_counts||{}).sort((a,b)=>b[1]-a[1]);
+    doChart.data.labels           = entries.map(e=>e[0]);
+    doChart.data.datasets[0].data = entries.map(e=>e[1]);
+    doChart.update();
+    const total = entries.reduce((s,e)=>s+e[1],0);
+    document.getElementById('donut-total').innerHTML = total.toLocaleString()+'<br/><small>packets</small>';
+    document.getElementById('proto-legend').innerHTML = entries.map(([k,v],i)=>`
+      <div class="pl-item"><span class="pl-dot" style="background:${PROTO_COLORS[i%PROTO_COLORS.length]}"></span>${k}<span class="pl-count">${v.toLocaleString()}</span></div>`).join('');
+  }).catch(()=>{});
+
+  fetch('/api/timeseries').then(r=>r.json()).then(d=>{
+    if(!d.length) return;
+    tlChart.data.labels = d.map(e=>e.time);
+    tlChart.data.datasets[0].data = d.map(e=>e.packets);
+    tlChart.data.datasets[1].data = d.map(e=>e.alerts);
+    tlChart.update();
+  }).catch(()=>{});
+
+  fetch('/api/alerts?limit=8').then(r=>r.json()).then(data=>{
+    const tb = document.getElementById('dash-alerts');
+    if(!data.length){ tb.innerHTML='<tr><td colspan="4" class="dt-empty">No alerts yet</td></tr>'; return; }
+    tb.innerHTML = data.map(a=>`<tr>
+      <td class="mono sm">${a.timestamp.slice(-8)}</td>
+      <td class="mono">${a.src_ip}</td>
+      <td><span class="chip chip-red">${a.keyword}</span></td>
+      <td><span class="sev sev-${a.severity.toLowerCase()}">${a.severity}</span></td>
+    </tr>`).join('');
+  }).catch(()=>{});
+
+  fetch('/api/flows?limit=8').then(r=>r.json()).then(data=>{
+    const tb = document.getElementById('dash-flows');
+    if(!data.length){ tb.innerHTML='<tr><td colspan="4" class="dt-empty">Start capture to see flows</td></tr>'; return; }
+    tb.innerHTML = data.map(f=>`<tr>
+      <td class="mono sm">${f.flow}</td>
+      <td><span class="chip chip-blue">${f.protocol}</span></td>
+      <td>${f.packet_count}</td>
+      <td>${f.bytes} B</td>
+    </tr>`).join('');
+  }).catch(()=>{});
+}
+
+setInterval(refreshDashboard, 2500);
+refreshDashboard();
+</script>
+{% endblock %}
